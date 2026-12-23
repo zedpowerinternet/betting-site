@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Betting Analysis - Premier League</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 16px; line-height: 1.4; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.25rem; color: var(--accent); }
+    .disclaimer { font-size: 0.7rem; color: var(--muted); background: var(--card); padding: 8px; border-radius: 6px; margin-bottom: 16px; border-left: 3px solid #f59e0b; }
+    .match-card { background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
+    .match-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; }
+    .teams { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 1rem; margin-bottom: 10px; }
+    .team { width: 42%; }
+    .team.away { text-align: right; }
+    .vs { color: var(--muted); font-size: 0.85rem; }
+    .status { display: inline-block; padding: 2px 6px; border-radius: 4px; background: #334155; font-size: 0.7rem; text-transform: uppercase; }
+    .status.NS { background: #1d4ed8; }
+    .status.FT { background: #15803d; }
+    .stats { display: flex; gap: 10px; font-size: 0.75rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; }
+    .stat { flex: 1; text-align: center; background: #0f172a; padding: 6px; border-radius: 6px; }
+    .stat strong { display: block; color: var(--text); font-size: 0.9rem; }
+    #loading { text-align: center; padding: 40px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚽ EPL Analysis</h1>
+    <span id="updated" style="font-size:0.7rem;color:var(--muted)"></span>
+  </header>
+  <div class="disclaimer">Data analysis only. No betting links or instructions. Informational use only.</div>
+  <div id="loading">Loading matches...</div>
+  <div id="matches"></div>
+  <script>
+    async function loadMatches() {
+      try {
+        const res = await fetch('/api/matches');
+        const matches = await res.json();
+        const container = document.getElementById('matches');
+        document.getElementById('loading').style.display = 'none';
+        if (!matches.length) { container.innerHTML = '<p style="text-align:center;color:var(--muted)">No matches.</p>'; return; }
+        container.innerHTML = matches.map(m => {
+          const kickoff = new Date(m.kickoff).toLocaleString();
+          const statusClass = m.status === 'NS' ? 'NS' : (m.status === 'FT' ? 'FT' : '');
+          const score = (m.goals_home !== null && m.goals_away !== null) ? `${m.goals_home} - ${m.goals_away}` : 'vs';
+          return `
+            <div class="match-card">
+              <div class="match-header"><span>${m.league_name}</span><span>${kickoff}</span></div>
+              <div class="teams">
+                <div class="team">${m.home_team}</div>
+                <div class="vs">${score}</div>
+                <div class="team away">${m.away_team}</div>
+              </div>
+              <div class="stats">
+                <div class="stat">Status<strong><span class="status ${statusClass}">${m.status || 'N/A'}</span></strong></div>
+                <div class="stat">Goals (H)<strong>${m.goals_home ?? '-'}</strong></div>
+                <div class="stat">Goals (A)<strong>${m.goals_away ?? '-'}</strong></div>
+              </div>
+            </div>`;
+        }).join('');
+        document.getElementById('updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+      } catch (e) {
+        document.getElementById('loading').textContent = 'Error: ' + e.message;
+      }
+    }
+    loadMatches();
+    setInterval(loadMatches, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
