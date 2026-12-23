@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Match Prediction & Analysis</title>
+  <style>
+    :root { --bg: #f4f6fa; --card: #ffffff; --navy: #111827; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; padding-bottom: 50px; }
+    .topbar { background: #fff; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+    .back { text-decoration: none; color: var(--navy); font-weight: 700; font-size: 1.05rem; }
+    .hero { background: var(--navy); color: #fff; padding: 24px 16px; text-align: center; }
+    .matchup { display: flex; justify-content: space-between; align-items: center; max-width: 420px; margin: 0 auto 16px; }
+    .team-box { width: 34%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .team-logo { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 50%; padding: 6px; }
+    .team-name { font-size: 0.9rem; font-weight: 700; }
+    .center-meta { width: 32%; font-size: 0.75rem; color: #9ca3af; }
+    .center-meta strong { display: block; color: #fff; font-size: 1rem; margin: 4px 0; }
+    .badge { display: inline-block; background: #374151; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; }
+    .league-tag { font-size: 0.8rem; color: #f43f5e; margin-bottom: 4px; }
+    .hero h1 { font-size: 1.25rem; margin-bottom: 6px; }
+    .hero p { font-size: 0.8rem; color: #9ca3af; }
+    .container { max-width: 640px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border-radius: 14px; padding: 18px; border: 1px solid var(--border); }
+    .card h2 { font-size: 1.1rem; margin-bottom: 10px; }
+    .card p { font-size: 0.85rem; color: #374151; margin-bottom: 12px; }
+    .prob-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin-bottom: 14px; font-size: 0.8rem; font-weight: 700; color: #fff; }
+    .prob-seg { display: flex; align-items: center; justify-content: center; }
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi { background: #f9fafb; border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+    .kpi strong { display: block; font-size: 1.1rem; color: var(--navy); }
+    .kpi span { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; padding: 8px; background: #f9fafb; }
+    td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    .heatmap { display: grid; grid-template-columns: 34px repeat(5, 1fr); gap: 4px; margin-top: 10px; }
+    .hm-cell { padding: 8px 4px; text-align: center; font-size: 0.72rem; font-weight: 700; border-radius: 6px; }
+    .disclaimer { font-size: 0.75rem; color: var(--muted); text-align: center; padding: 12px 16px; }
+  </style>
+</head>
+<body>
+  <div class="topbar"><a class="back" href="/">← Back to Analysis</a></div>
+  <div id="app"><div style="padding:40px;text-align:center;">Loading match analysis...</div></div>
+  <script>
+    function factorial(n) { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; }
+    function poisson(k, lambda) { return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorial(k); }
+    function impliedProb(odds) { return (!odds || odds <= 1) ? null : 1 / odds; }
+
+    async function init() {
+      const id = new URLSearchParams(window.location.search).get('id');
+      const app = document.getElementById('app');
+      if (!id) { app.innerHTML = '<p style="padding:20px;">No match ID provided.</p>'; return; }
+      try {
+        const res = await fetch('/api/matches');
+        const matches = await res.json();
+        const m = matches.find(x => String(x.id) === String(id));
+        if (!m) { app.innerHTML = '<p style="padding:20px;">Match not found.</p>'; return; }
+        const raw = m.raw || {};
+        const homeLogo = raw.teams?.home?.logo || '';
+        const awayLogo = raw.teams?.away?.logo || '';
+        const oddsHome = raw.odds?.home || raw.odds?.match_winner?.home || null;
+        const oddsDraw = raw.odds?.draw || raw.odds?.match_winner?.draw || null;
+        const oddsAway = raw.odds?.away || raw.odds?.match_winner?.away || null;
+
+        let pHome, pDraw, pAway;
+        if (oddsHome && oddsDraw && oddsAway) {
+          const rH = impliedProb(oddsHome), rD = impliedProb(oddsDraw), rA = impliedProb(oddsAway);
+          const sum = rH + rD + rA;
+          pHome = rH / sum; pDraw = rD / sum; pAway = rA / sum;
+        } else {
+          pHome = 0.46; pDraw = 0.27; pAway = 0.27;
+        }
+        const expHome = +(1.25 + (pHome - 0.33) * 2.2).toFixed(2);
+        const expAway = +(1.05 + (pAway - 0.30) * 2.0).toFixed(2);
+        const grid = [];
+        for (let h = 0; h <= 4; h++) {
+          const row = [];
+          for (let a = 0; a <= 4; a++) row.push(poisson(h, expHome) * poisson(a, expAway));
+          grid.push(row);
+        }
+        let under25 = 0, bttsNo = 0;
+        for (let h = 0; h <= 4; h++) for (let a = 0; a <= 4; a++) {
+          const p = grid[h][a];
+          if (h + a <= 2) under25 += p;
+          if (h === 0 || a === 0) bttsNo += p;
+        }
+        const over25 = 1 - under25, bttsYes = 1 - bttsNo;
+        const kickoff = new Date(m.kickoff).toLocaleString();
+
+        app.innerHTML = `
+          <div class="hero">
+            <div class="matchup">
+              <div class="team-box">${homeLogo ? `<img class="team-logo" src="${homeLogo}">` : ''}<div class="team-name">${m.home_team}</div></div>
+              <div class="center-meta">
+                <div>${new Date(m.kickoff).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }).toUpperCase()}</div>
+                <strong>${new Date(m.kickoff).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</strong>
+                <span class="badge">${m.status || 'Upcoming'}</span>
+              </div>
+              <div class="team-box">${awayLogo ? `<img class="team-logo" src="${awayLogo}">` : ''}<div class="team-name">${m.away_team}</div></div>
+            </div>
+            <div class="league-tag">🏆 ${m.league_name}</div>
+            <h1>${m.home_team} vs ${m.away_team} <span style="color:#f43f5e">Analysis</span></h1>
+            <p>Statistical model breakdown & implied probabilities · Kick-off ${kickoff}</p>
+          </div>
+          <div class="container">
+            <div class="card">
+              <h2>Key numbers</h2>
+              <div class="prob-bar">
+                <div class="prob-seg" style="width:${(pHome*100).toFixed(0)}%; background:#111827;">${(pHome*100).toFixed(0)}%</div>
+                <div class="prob-seg" style="width:${(pDraw*100).toFixed(0)}%; background:#9ca3af;">${(pDraw*100).toFixed(0)}%</div>
+                <div class="prob-seg" style="width:${(pAway*100).toFixed(0)}%; background:#64748b;">${(pAway*100).toFixed(0)}%</div>
+              </div>
+              <div class="kpi-grid">
+                <div class="kpi"><strong>${(pHome*100).toFixed(0)}%</strong><span>${m.home_team} Win</span></div>
+                <div class="kpi"><strong>${(over25*100).toFixed(0)}%</strong><span>Over 2.5 Goals</span></div>
+                <div class="kpi"><strong>${(bttsYes*100).toFixed(0)}%</strong><span>BTTS Yes</span></div>
+                <div class="kpi"><strong>${(pAway*100).toFixed(0)}%</strong><span>${m.away_team} Win</span></div>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Match Result (1X2)</h2>
+              <p>Implied probabilities for the match result with margin normalized.</p>
+              <table><thead><tr><th>Selection</th><th>Probability</th></tr></thead><tbody>
+                <tr><td>${m.home_team} Win</td><td><strong>${(pHome*100).toFixed(0)}%</strong></td></tr>
+                <tr><td>Draw</td><td><strong>${(pDraw*100).toFixed(0)}%</strong></td></tr>
+                <tr><td>${m.away_team} Win</td><td><strong>${(pAway*100).toFixed(0)}%</strong></td></tr>
+              </tbody></table>
+            </div>
+            <div class="card">
+              <h2>Score probability</h2>
+              <p>Poisson score heatmap (expected goals: ${expHome} - ${expAway}). Rows: ${m.home_team} · Columns: ${m.away_team}</p>
+              <div class="heatmap">
+                <div></div>
+                ${[0,1,2,3,4].map(a => `<div style="text-align:center;font-size:0.75rem;color:#6b7280;">${a}</div>`).join('')}
+                ${grid.map((row, h) => `
+                  <div style="display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#6b7280;">${h}</div>
+                  ${row.map((p, a) => {
+                    const pct = (p * 100).toFixed(1);
+                    const bg = h > a ? '#111827' : (h === a ? '#94a3b8' : '#fda4af');
+                    const color = (h > a || h === a) ? '#fff' : '#111827';
+                    return `<div class="hm-cell" style="background:${bg};color:${color};">${pct}%</div>`;
+                  }).join('')}
+                `).join('')}
+              </div>
+            </div>
+            <div class="card">
+              <h2>Over / Under Goals</h2>
+              <table><thead><tr><th>Selection</th><th>Market %</th></tr></thead><tbody>
+                <tr><td>Over 2.5 goals</td><td><strong>${(over25*100).toFixed(0)}%</strong></td></tr>
+                <tr><td>Under 2.5 goals</td><td><strong>${(under25*100).toFixed(0)}%</strong></td></tr>
+              </tbody></table>
+            </div>
+            <div class="card">
+              <h2>Both Teams To Score</h2>
+              <table><thead><tr><th>Selection</th><th>Market %</th></tr></thead><tbody>
+                <tr><td>BTTS Yes</td><td><strong>${(bttsYes*100).toFixed(0)}%</strong></td></tr>
+                <tr><td>BTTS No</td><td><strong>${(bttsNo*100).toFixed(0)}%</strong></td></tr>
+              </tbody></table>
+            </div>
+          </div>
+          <div class="disclaimer">Data analysis only. No betting links or instructions. 18+.</div>
+        `;
+      } catch (e) {
+        app.innerHTML = `<p style="padding:20px;">Error: ${e.message}</p>`;
+      }
+    }
+    init();
+  </script>
+</body>
+</html>

@@ -3,98 +3,104 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Betting Analysis - Premier League</title>
+  <title>Football Analysis</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; }
+    :root { --bg: #f4f6fa; --card: #ffffff; --navy: #111827; --text: #111827; --muted: #6b7280; --accent: #e11d48; --border: #e5e7eb; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 16px 16px 90px; line-height: 1.4; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-    h1 { font-size: 1.25rem; color: var(--accent); }
-    .disclaimer { font-size: 0.7rem; color: var(--muted); background: var(--card); padding: 8px; border-radius: 6px; margin-bottom: 16px; border-left: 3px solid #f59e0b; }
-    .match-card { background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
-    .match-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; }
-    .teams { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 1rem; margin-bottom: 10px; }
-    .team { width: 42%; }
-    .team.away { text-align: right; }
-    .vs { color: var(--muted); font-size: 0.85rem; }
-    .status { display: inline-block; padding: 2px 6px; border-radius: 4px; background: #334155; font-size: 0.7rem; text-transform: uppercase; }
-    .status.NS { background: #1d4ed8; }
-    .status.FT { background: #15803d; }
-    .stats { display: flex; gap: 10px; font-size: 0.75rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; }
-    .stat { flex: 1; text-align: center; background: #0f172a; padding: 6px; border-radius: 6px; }
-    .stat strong { display: block; color: var(--text); font-size: 0.9rem; }
-    #loading { text-align: center; padding: 40px; color: var(--muted); }
-    footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; color: var(--muted); }
-    button { background: var(--accent); color: #0f172a; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; }
-    button:disabled { opacity: 0.5; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.4; padding-bottom: 60px; }
+    .hero { background: var(--navy); color: #fff; padding: 24px 16px; }
+    .hero h1 { font-size: 1.6rem; margin-bottom: 8px; }
+    .hero h1 span { color: #f43f5e; }
+    .hero p { font-size: 0.85rem; color: #9ca3af; }
+    .container { padding: 16px; max-width: 640px; margin: 0 auto; }
+    input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; background: #fff; margin-bottom: 12px; }
+    .tabs { display: flex; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 10px; margin-bottom: 16px; overflow-x: auto; }
+    .tab { flex: 1; text-align: center; padding: 8px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border: none; background: transparent; color: var(--muted); white-space: nowrap; }
+    .tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .date-header { font-size: 0.85rem; font-weight: 700; margin: 14px 0 8px; }
+    .match-list { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    .match-row { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; gap: 10px; }
+    .match-row:last-child { border-bottom: none; }
+    .time { width: 52px; font-size: 0.85rem; font-weight: 700; }
+    .teams-col { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .team-line { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }
+    .team-logo { width: 22px; height: 22px; object-fit: contain; }
+    .arrow { width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+    .disclaimer { font-size: 0.75rem; color: var(--muted); text-align: center; margin-top: 24px; }
+    .empty { text-align: center; padding: 30px; color: var(--muted); }
   </style>
 </head>
 <body>
-  <header>
-    <h1>⚽ EPL Analysis</h1>
-    <span id="updated" style="font-size:0.7rem;color:var(--muted)"></span>
-  </header>
-  <div class="disclaimer">Data analysis only. No betting links or instructions. Informational use only.</div>
-  <div id="loading">Loading matches...</div>
-  <div id="matches"></div>
-
-  <footer>
-    <span>Data analysis only</span>
-    <button id="refreshBtn">Refresh</button>
-  </footer>
-
+  <div class="hero">
+    <h1>Football Betting <span>Analysis</span></h1>
+    <p>Statistical match breakdowns, implied probabilities and score models. Data analysis only.</p>
+  </div>
+  <div class="container">
+    <input type="text" id="searchInput" placeholder="Search team..." oninput="render()">
+    <div class="tabs">
+      <button class="tab active" onclick="setTab('upcoming', this)">Upcoming</button>
+      <button class="tab" onclick="setTab('today', this)">Today</button>
+      <button class="tab" onclick="setTab('tomorrow', this)">Tomorrow</button>
+      <button class="tab" onclick="setTab('weekend', this)">This weekend</button>
+    </div>
+    <div id="listContainer"><div class="empty">Loading matches...</div></div>
+    <div class="disclaimer">Analytical model output, not betting advice. 18+ only. No bookmaker links.</div>
+  </div>
   <script>
-    async function loadMatches() {
+    let allMatches = [], currentTab = 'upcoming';
+    function setTab(tab, btn) {
+      currentTab = tab;
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+    function render() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const container = document.getElementById('listContainer');
+      const now = new Date();
+      let filtered = allMatches.filter(m => `${m.home_team} ${m.away_team}`.toLowerCase().includes(query));
+      if (currentTab === 'today') filtered = filtered.filter(m => new Date(m.kickoff).toDateString() === now.toDateString());
+      else if (currentTab === 'tomorrow') {
+        const tmr = new Date(now); tmr.setDate(now.getDate() + 1);
+        filtered = filtered.filter(m => new Date(m.kickoff).toDateString() === tmr.toDateString());
+      } else if (currentTab === 'weekend') {
+        filtered = filtered.filter(m => { const d = new Date(m.kickoff).getDay(); return (d === 0 || d === 6) && new Date(m.kickoff) >= now; });
+      }
+      if (!filtered.length) { container.innerHTML = '<div class="empty">No matches match your filter.</div>'; return; }
+      const groups = {};
+      filtered.forEach(m => {
+        const d = new Date(m.kickoff).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        (groups[d] = groups[d] || []).push(m);
+      });
+      container.innerHTML = Object.entries(groups).map(([dateLabel, list]) => `
+        <div class="date-header">${dateLabel}</div>
+        <div class="match-list">
+          ${list.map(m => {
+            const raw = m.raw || {};
+            const homeLogo = raw.teams?.home?.logo || '';
+            const awayLogo = raw.teams?.away?.logo || '';
+            return `
+              <a class="match-row" href="/match.html?id=${encodeURIComponent(m.id)}">
+                <div class="time">${new Date(m.kickoff).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
+                <div class="teams-col">
+                  <div class="team-line">${homeLogo ? `<img class="team-logo" src="${homeLogo}">` : ''}<span>${m.home_team}</span></div>
+                  <div class="team-line">${awayLogo ? `<img class="team-logo" src="${awayLogo}">` : ''}<span>${m.away_team}</span></div>
+                </div>
+                <div class="arrow">›</div>
+              </a>`;
+          }).join('')}
+        </div>`).join('');
+    }
+    async function init() {
       try {
         const res = await fetch('/api/matches');
-        const matches = await res.json();
-        const container = document.getElementById('matches');
-        document.getElementById('loading').style.display = 'none';
-        if (!matches.length) { container.innerHTML = '<p style="text-align:center;color:var(--muted)">No matches yet. Tap Refresh.</p>'; return; }
-        container.innerHTML = matches.map(m => {
-          const kickoff = new Date(m.kickoff).toLocaleString();
-          const statusClass = m.status === 'NS' ? 'NS' : (m.status === 'FT' ? 'FT' : '');
-          const score = (m.goals_home !== null && m.goals_away !== null) ? `${m.goals_home} - ${m.goals_away}` : 'vs';
-          return `
-            <div class="match-card">
-              <div class="match-header"><span>${m.league_name}</span><span>${kickoff}</span></div>
-              <div class="teams">
-                <div class="team">${m.home_team}</div>
-                <div class="vs">${score}</div>
-                <div class="team away">${m.away_team}</div>
-              </div>
-              <div class="stats">
-                <div class="stat">Status<strong><span class="status ${statusClass}">${m.status || 'N/A'}</span></strong></div>
-                <div class="stat">Goals (H)<strong>${m.goals_home ?? '-'}</strong></div>
-                <div class="stat">Goals (A)<strong>${m.goals_away ?? '-'}</strong></div>
-              </div>
-            </div>`;
-        }).join('');
-        document.getElementById('updated').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        allMatches = await res.json();
+        render();
       } catch (e) {
-        document.getElementById('loading').textContent = 'Error: ' + e.message;
+        document.getElementById('listContainer').innerHTML = `<div class="empty">Error: ${e.message}</div>`;
       }
     }
-
-    document.getElementById('refreshBtn').addEventListener('click', async (e) => {
-      const btn = e.target;
-      btn.disabled = true;
-      btn.textContent = 'Refreshing...';
-      try {
-        const res = await fetch('/api/refresh');
-        const data = await res.json();
-        if (!res.ok) alert(data.error || 'Refresh failed');
-        await loadMatches();
-      } catch (err) {
-        alert('Refresh error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Refresh';
-      }
-    });
-
-    loadMatches();
-    setInterval(loadMatches, 5 * 60 * 1000);
+    init();
   </script>
 </body>
 </html>
