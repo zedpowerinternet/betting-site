@@ -7,7 +7,7 @@
   <style>
     :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 16px; line-height: 1.4; }
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 16px 16px 90px; line-height: 1.4; }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
     h1 { font-size: 1.25rem; color: var(--accent); }
     .disclaimer { font-size: 0.7rem; color: var(--muted); background: var(--card); padding: 8px; border-radius: 6px; margin-bottom: 16px; border-left: 3px solid #f59e0b; }
@@ -24,6 +24,9 @@
     .stat { flex: 1; text-align: center; background: #0f172a; padding: 6px; border-radius: 6px; }
     .stat strong { display: block; color: var(--text); font-size: 0.9rem; }
     #loading { text-align: center; padding: 40px; color: var(--muted); }
+    footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; color: var(--muted); }
+    button { background: var(--accent); color: #0f172a; border: none; padding: 8px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.5; }
   </style>
 </head>
 <body>
@@ -34,6 +37,12 @@
   <div class="disclaimer">Data analysis only. No betting links or instructions. Informational use only.</div>
   <div id="loading">Loading matches...</div>
   <div id="matches"></div>
+
+  <footer>
+    <span>Data analysis only</span>
+    <button id="refreshBtn">Refresh</button>
+  </footer>
+
   <script>
     async function loadMatches() {
       try {
@@ -41,7 +50,7 @@
         const matches = await res.json();
         const container = document.getElementById('matches');
         document.getElementById('loading').style.display = 'none';
-        if (!matches.length) { container.innerHTML = '<p style="text-align:center;color:var(--muted)">No matches.</p>'; return; }
+        if (!matches.length) { container.innerHTML = '<p style="text-align:center;color:var(--muted)">No matches yet. Tap Refresh.</p>'; return; }
         container.innerHTML = matches.map(m => {
           const kickoff = new Date(m.kickoff).toLocaleString();
           const statusClass = m.status === 'NS' ? 'NS' : (m.status === 'FT' ? 'FT' : '');
@@ -66,6 +75,24 @@
         document.getElementById('loading').textContent = 'Error: ' + e.message;
       }
     }
+
+    document.getElementById('refreshBtn').addEventListener('click', async (e) => {
+      const btn = e.target;
+      btn.disabled = true;
+      btn.textContent = 'Refreshing...';
+      try {
+        const res = await fetch('/api/refresh');
+        const data = await res.json();
+        if (!res.ok) alert(data.error || 'Refresh failed');
+        await loadMatches();
+      } catch (err) {
+        alert('Refresh error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Refresh';
+      }
+    });
+
     loadMatches();
     setInterval(loadMatches, 5 * 60 * 1000);
   </script>
