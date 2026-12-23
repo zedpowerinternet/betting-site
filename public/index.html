@@ -3,40 +3,53 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Football Analysis</title>
+  <title>Sports Betting Analysis</title>
   <style>
-    :root { --bg: #f4f6fa; --card: #ffffff; --navy: #111827; --text: #111827; --muted: #6b7280; --accent: #e11d48; --border: #e5e7eb; }
+    :root { --bg: #f4f6fa; --card: #fff; --navy: #111827; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.4; padding-bottom: 60px; }
     .hero { background: var(--navy); color: #fff; padding: 24px 16px; }
-    .hero h1 { font-size: 1.6rem; margin-bottom: 8px; }
+    .hero h1 { font-size: 1.5rem; margin-bottom: 6px; }
     .hero h1 span { color: #f43f5e; }
-    .hero p { font-size: 0.85rem; color: #9ca3af; }
+    .hero p { font-size: 0.8rem; color: #9ca3af; }
     .container { padding: 16px; max-width: 640px; margin: 0 auto; }
-    input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; background: #fff; margin-bottom: 12px; }
-    .tabs { display: flex; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 10px; margin-bottom: 16px; overflow-x: auto; }
-    .tab { flex: 1; text-align: center; padding: 8px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border: none; background: transparent; color: var(--muted); white-space: nowrap; }
+    .sport-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+    .sport-btn { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border); background: #fff; font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; color: var(--muted); }
+    .sport-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    input, select { width: 100%; padding: 11px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; background: #fff; margin-bottom: 10px; }
+    .tabs { display: flex; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 10px; margin-bottom: 14px; overflow-x: auto; }
+    .tab { flex: 1; text-align: center; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; border: none; background: transparent; color: var(--muted); white-space: nowrap; }
     .tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
     .date-header { font-size: 0.85rem; font-weight: 700; margin: 14px 0 8px; }
     .match-list { background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-    .match-row { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; gap: 10px; }
+    .match-row { display: flex; align-items: center; padding: 11px 13px; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; gap: 10px; }
     .match-row:last-child { border-bottom: none; }
-    .time { width: 52px; font-size: 0.85rem; font-weight: 700; }
-    .teams-col { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-    .team-line { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }
-    .team-logo { width: 22px; height: 22px; object-fit: contain; }
-    .arrow { width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
-    .disclaimer { font-size: 0.75rem; color: var(--muted); text-align: center; margin-top: 24px; }
+    .time { width: 48px; font-size: 0.82rem; font-weight: 700; }
+    .teams-col { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .team-line { display: flex; align-items: center; gap: 7px; font-size: 0.88rem; font-weight: 600; }
+    .team-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .team-logo { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
+    .league-mini { font-size: 0.68rem; color: var(--muted); margin-left: 27px; }
+    .arrow { width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; flex-shrink: 0; }
+    .disclaimer { font-size: 0.72rem; color: var(--muted); text-align: center; margin-top: 20px; }
     .empty { text-align: center; padding: 30px; color: var(--muted); }
   </style>
 </head>
 <body>
   <div class="hero">
-    <h1>Football Betting <span>Analysis</span></h1>
-    <p>Statistical match breakdowns, implied probabilities and score models. Data analysis only.</p>
+    <h1>Sports Betting <span>Analysis</span></h1>
+    <p>Statistical breakdowns, implied probabilities & score models. Data analysis only.</p>
   </div>
   <div class="container">
-    <input type="text" id="searchInput" placeholder="Search team..." oninput="render()">
+    <div class="sport-tabs" id="sportTabs">
+      <button class="sport-btn active" onclick="setSport('all', this)">All Sports</button>
+      <button class="sport-btn" onclick="setSport('football', this)">⚽ Football</button>
+      <button class="sport-btn" onclick="setSport('basketball', this)">🏀 Basketball</button>
+      <button class="sport-btn" onclick="setSport('tennis', this)">🎾 Tennis</button>
+      <button class="sport-btn" onclick="setSport('hockey', this)">🏒 Hockey</button>
+    </div>
+    <input type="text" id="searchInput" placeholder="Search team / player..." oninput="render()">
+    <select id="leagueSelect" onchange="render()"><option value="">All competitions</option></select>
     <div class="tabs">
       <button class="tab active" onclick="setTab('upcoming', this)">Upcoming</button>
       <button class="tab" onclick="setTab('today', this)">Today</button>
@@ -47,18 +60,40 @@
     <div class="disclaimer">Analytical model output, not betting advice. 18+ only. No bookmaker links.</div>
   </div>
   <script>
-    let allMatches = [], currentTab = 'upcoming';
+    let allMatches = [], currentTab = 'upcoming', currentSport = 'all';
+
+    function setSport(sport, btn) {
+      currentSport = sport;
+      document.querySelectorAll('.sport-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      populateLeagues();
+      render();
+    }
     function setTab(tab, btn) {
       currentTab = tab;
       document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       render();
     }
+    function populateLeagues() {
+      const sel = document.getElementById('leagueSelect');
+      const pool = currentSport === 'all' ? allMatches : allMatches.filter(m => m.sport === currentSport);
+      const leagues = [...new Set(pool.map(m => m.league_name).filter(Boolean))].sort();
+      sel.innerHTML = '<option value="">All competitions</option>' + leagues.map(l => `<option value="${l}">${l}</option>`).join('');
+    }
     function render() {
       const query = document.getElementById('searchInput').value.toLowerCase();
+      const league = document.getElementById('leagueSelect').value;
       const container = document.getElementById('listContainer');
       const now = new Date();
-      let filtered = allMatches.filter(m => `${m.home_team} ${m.away_team}`.toLowerCase().includes(query));
+
+      let filtered = allMatches.filter(m => {
+        if (currentSport !== 'all' && m.sport !== currentSport) return false;
+        if (league && m.league_name !== league) return false;
+        const text = `${m.home_team} ${m.away_team}`.toLowerCase();
+        return text.includes(query);
+      });
+
       if (currentTab === 'today') filtered = filtered.filter(m => new Date(m.kickoff).toDateString() === now.toDateString());
       else if (currentTab === 'tomorrow') {
         const tmr = new Date(now); tmr.setDate(now.getDate() + 1);
@@ -66,12 +101,15 @@
       } else if (currentTab === 'weekend') {
         filtered = filtered.filter(m => { const d = new Date(m.kickoff).getDay(); return (d === 0 || d === 6) && new Date(m.kickoff) >= now; });
       }
+
       if (!filtered.length) { container.innerHTML = '<div class="empty">No matches match your filter.</div>'; return; }
+
       const groups = {};
       filtered.forEach(m => {
         const d = new Date(m.kickoff).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
         (groups[d] = groups[d] || []).push(m);
       });
+
       container.innerHTML = Object.entries(groups).map(([dateLabel, list]) => `
         <div class="date-header">${dateLabel}</div>
         <div class="match-list">
@@ -79,12 +117,14 @@
             const raw = m.raw || {};
             const homeLogo = raw.teams?.home?.logo || '';
             const awayLogo = raw.teams?.away?.logo || '';
+            const sportIcon = m.sport === 'football' ? '⚽' : m.sport === 'basketball' ? '🏀' : m.sport === 'tennis' ? '🎾' : '🏒';
             return `
               <a class="match-row" href="/match.html?id=${encodeURIComponent(m.id)}">
                 <div class="time">${new Date(m.kickoff).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
                 <div class="teams-col">
                   <div class="team-line">${homeLogo ? `<img class="team-logo" src="${homeLogo}">` : ''}<span>${m.home_team}</span></div>
                   <div class="team-line">${awayLogo ? `<img class="team-logo" src="${awayLogo}">` : ''}<span>${m.away_team}</span></div>
+                  <div class="league-mini">${sportIcon} ${m.league_name}</div>
                 </div>
                 <div class="arrow">›</div>
               </a>`;
@@ -95,6 +135,7 @@
       try {
         const res = await fetch('/api/matches');
         allMatches = await res.json();
+        populateLeagues();
         render();
       } catch (e) {
         document.getElementById('listContainer').innerHTML = `<div class="empty">Error: ${e.message}</div>`;
