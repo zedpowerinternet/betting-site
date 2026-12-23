@@ -9,13 +9,29 @@ const PORT = process.env.PORT || 3000;
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (req, res) => {
-  const count = db.prepare('SELECT COUNT(*) as c FROM matches').get().c;
-  res.json({ status: 'ok', matches: count, time: new Date().toISOString() });
+  const matches = db.prepare('SELECT COUNT(*) as c FROM matches').get().c;
+  const odds = db.prepare('SELECT COUNT(*) as c FROM odds').get().c;
+  res.json({ status: 'ok', matches, odds, time: new Date().toISOString() });
 });
 
 app.get('/api/matches', (req, res) => {
-  const rows = db.prepare('SELECT * FROM matches ORDER BY kickoff ASC').all();
-  res.json(rows.map(r => ({ ...r, raw: JSON.parse(r.raw_json) })));
+  const sport = req.query.sport;
+  let rows;
+  if (sport) {
+    rows = db.prepare('SELECT * FROM matches WHERE sport = ? ORDER BY kickoff ASC').all(sport);
+  } else {
+    rows = db.prepare('SELECT * FROM matches ORDER BY kickoff ASC').all();
+  }
+  const oddsRows = db.prepare('SELECT * FROM odds').all();
+  const oddsMap = {};
+  for (const o of oddsRows) {
+    oddsMap[o.fixture_id] = o;
+  }
+  res.json(rows.map(r => ({
+    ...r,
+    raw: JSON.parse(r.raw_json),
+    odds_row: oddsMap[r.id] || null
+  })));
 });
 
 app.get('/api/refresh', async (req, res) => {
@@ -25,8 +41,9 @@ app.get('/api/refresh', async (req, res) => {
   }
   app.locals.lastRefresh = now;
   await fetchFixtures();
-  const count = db.prepare('SELECT COUNT(*) as c FROM matches').get().c;
-  res.json({ refreshed: true, matches: count });
+  const matches = db.prepare('SELECT COUNT(*) as c FROM matches').get().c;
+  const odds = db.prepare('SELECT COUNT(*) as c FROM odds').get().c;
+  res.json({ refreshed: true, matches, odds });
 });
 
 app.listen(PORT, () => {
