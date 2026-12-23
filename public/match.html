@@ -8,7 +8,7 @@
     :root { --bg: #f4f6fa; --card: #fff; --navy: #111827; --text: #111827; --muted: #6b7280; --border: #e5e7eb; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; padding-bottom: 50px; }
-    .topbar { background: #fff; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+    .topbar { background: #fff; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
     .back { text-decoration: none; color: var(--navy); font-weight: 700; font-size: 1.05rem; }
     .hero { background: var(--navy); color: #fff; padding: 24px 16px; text-align: center; }
     .matchup { display: flex; justify-content: space-between; align-items: center; max-width: 420px; margin: 0 auto 16px; }
@@ -55,30 +55,34 @@
       const app = document.getElementById('app');
       if (!id) { app.innerHTML = '<p style="padding:20px;">No match ID provided.</p>'; return; }
       try {
-        const res = await fetch('/api/matches');
-        const matches = await res.json();
-        const m = matches.find(x => String(x.id) === String(id));
-        if (!m) { app.innerHTML = '<p style="padding:20px;">Match not found.</p>'; return; }
+        const res = await fetch(`/api/match/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error('Match not found');
+        const m = await res.json();
 
         const raw = m.raw || {};
         const homeLogo = raw.teams?.home?.logo || '';
         const awayLogo = raw.teams?.away?.logo || '';
         const oddsRow = m.odds_row || null;
+        const sport = m.sport || 'football';
 
         let pHome, pDraw, pAway, sourceTag;
-        if (oddsRow && oddsRow.home_odd && oddsRow.draw_odd && oddsRow.away_odd) {
-          const rH = imp(oddsRow.home_odd), rD = imp(oddsRow.draw_odd), rA = imp(oddsRow.away_odd);
+        if (oddsRow && oddsRow.home_odd && oddsRow.away_odd && (oddsRow.draw_odd || sport === 'tennis')) {
+          const rH = imp(oddsRow.home_odd);
+          const rD = oddsRow.draw_odd ? imp(oddsRow.draw_odd) : 0;
+          const rA = imp(oddsRow.away_odd);
           const sum = rH + rD + rA;
           pHome = rH / sum; pDraw = rD / sum; pAway = rA / sum;
           sourceTag = `<span class="tag real">Real best-price odds sample</span>`;
         } else {
-          pHome = 0.46; pDraw = 0.27; pAway = 0.27;
-          sourceTag = `<span class="tag estimate">Statistical model estimate (no odds sample)</span>`;
+          if (sport === 'tennis') { pHome = 0.50; pDraw = 0.00; pAway = 0.50; }
+          else if (sport === 'basketball') { pHome = 0.485; pDraw = 0.03; pAway = 0.485; }
+          else if (sport === 'hockey') { pHome = 0.425; pDraw = 0.15; pAway = 0.425; }
+          else { pHome = 0.44; pDraw = 0.28; pAway = 0.28; }
+          sourceTag = `<span class="tag estimate">Model estimate (no odds sample available)</span>`;
         }
 
         const expHome = +(1.25 + (pHome - 0.33) * 2.2).toFixed(2);
         const expAway = +(1.05 + (pAway - 0.30) * 2.0).toFixed(2);
-
         const grid = [];
         for (let h = 0; h <= 4; h++) {
           const row = [];
@@ -93,7 +97,40 @@
         }
         const over25 = 1 - under25, bttsYes = 1 - bttsNo;
         const kickoff = new Date(m.kickoff).toLocaleString();
-        const sportIcon = m.sport === 'football' ? '⚽' : m.sport === 'basketball' ? '🏀' : m.sport === 'tennis' ? '🎾' : '🏒';
+        const sportIcon = sport === 'football' ? '⚽' : sport === 'basketball' ? '🏀' : sport === 'tennis' ? '🎾' : '🏒';
+
+        const footballCards = sport === 'football' ? `
+          <div class="card">
+            <h2>Score probability</h2>
+            <p>Poisson heatmap (expected goals: ${expHome} – ${expAway}). Rows: ${m.home_team} · Columns: ${m.away_team}</p>
+            <div class="heatmap">
+              <div></div>
+              ${[0,1,2,3,4].map(a => `<div style="text-align:center;font-size:0.72rem;color:#6b7280;">${a}</div>`).join('')}
+              ${grid.map((row, h) => `
+                <div style="display:flex;align-items:center;justify-content:center;font-size:0.72rem;color:#6b7280;">${h}</div>
+                ${row.map((p, a) => {
+                  const pct = (p * 100).toFixed(1);
+                  const bg = h > a ? '#111827' : (h === a ? '#94a3b8' : '#fda4af');
+                  const color = (h > a || h === a) ? '#fff' : '#111827';
+                  return `<div class="hm-cell" style="background:${bg};color:${color};">${pct}%</div>`;
+                }).join('')}
+              `).join('')}
+            </div>
+          </div>
+          <div class="card">
+            <h2>Over / Under Goals</h2>
+            <table><thead><tr><th>Selection</th><th>Model %</th></tr></thead><tbody>
+              <tr><td>Over 2.5 goals</td><td><strong>${(over25*100).toFixed(0)}%</strong></td></tr>
+              <tr><td>Under 2.5 goals</td><td><strong>${(under25*100).toFixed(0)}%</strong></td></tr>
+            </tbody></table>
+          </div>
+          <div class="card">
+            <h2>Both Teams To Score</h2>
+            <table><thead><tr><th>Selection</th><th>Model %</th></tr></thead><tbody>
+              <tr><td>BTTS Yes</td><td><strong>${(bttsYes*100).toFixed(0)}%</strong></td></tr>
+              <tr><td>BTTS No</td><td><strong>${(bttsNo*100).toFixed(0)}%</strong></td></tr>
+            </tbody></table>
+          </div>` : '';
 
         app.innerHTML = `
           <div class="hero">
@@ -115,56 +152,27 @@
               <h2>Key numbers</h2>
               ${sourceTag}
               <div class="prob-bar">
-                <div class="prob-seg" style="width:${(pHome*100).toFixed(0)}%; background:#111827;">${(pHome*100).toFixed(0)}%</div>
-                <div class="prob-seg" style="width:${(pDraw*100).toFixed(0)}%; background:#9ca3af;">${(pDraw*100).toFixed(0)}%</div>
-                <div class="prob-seg" style="width:${(pAway*100).toFixed(0)}%; background:#64748b;">${(pAway*100).toFixed(0)}%</div>
+                ${pHome > 0 ? `<div class="prob-seg" style="width:${(pHome*100).toFixed(0)}%; background:#111827;">${(pHome*100).toFixed(0)}%</div>` : ''}
+                ${pDraw > 0 ? `<div class="prob-seg" style="width:${(pDraw*100).toFixed(0)}%; background:#9ca3af;">${(pDraw*100).toFixed(0)}%</div>` : ''}
+                ${pAway > 0 ? `<div class="prob-seg" style="width:${(pAway*100).toFixed(0)}%; background:#64748b;">${(pAway*100).toFixed(0)}%</div>` : ''}
               </div>
               <div class="kpi-grid">
                 <div class="kpi"><strong>${(pHome*100).toFixed(0)}%</strong><span>${m.home_team} Win</span></div>
-                <div class="kpi"><strong>${(over25*100).toFixed(0)}%</strong><span>Over 2.5 Goals</span></div>
-                <div class="kpi"><strong>${(bttsYes*100).toFixed(0)}%</strong><span>BTTS Yes</span></div>
                 <div class="kpi"><strong>${(pAway*100).toFixed(0)}%</strong><span>${m.away_team} Win</span></div>
+                ${sport === 'football' ? `
+                  <div class="kpi"><strong>${(over25*100).toFixed(0)}%</strong><span>Over 2.5 Goals</span></div>
+                  <div class="kpi"><strong>${(bttsYes*100).toFixed(0)}%</strong><span>BTTS Yes</span></div>` : ''}
               </div>
             </div>
             <div class="card">
-              <h2>Match Result (1X2)</h2>
+              <h2>Match Result ${sport === 'tennis' ? '(2-way)' : '(1X2)'}</h2>
               <table><thead><tr><th>Selection</th><th>Implied %</th>${oddsRow ? '<th>Best Odd</th>' : ''}</tr></thead><tbody>
                 <tr><td>${m.home_team} Win</td><td><strong>${(pHome*100).toFixed(0)}%</strong></td>${oddsRow ? `<td>${oddsRow.home_odd ?? '-'}</td>` : ''}</tr>
-                <tr><td>Draw</td><td><strong>${(pDraw*100).toFixed(0)}%</strong></td>${oddsRow ? `<td>${oddsRow.draw_odd ?? '-'}</td>` : ''}</tr>
+                ${pDraw > 0 ? `<tr><td>Draw</td><td><strong>${(pDraw*100).toFixed(0)}%</strong></td>${oddsRow ? `<td>${oddsRow.draw_odd ?? '-'}</td>` : ''}</tr>` : ''}
                 <tr><td>${m.away_team} Win</td><td><strong>${(pAway*100).toFixed(0)}%</strong></td>${oddsRow ? `<td>${oddsRow.away_odd ?? '-'}</td>` : ''}</tr>
               </tbody></table>
             </div>
-            <div class="card">
-              <h2>Score probability</h2>
-              <p>Poisson heatmap (expected goals: ${expHome} – ${expAway}). Rows: ${m.home_team} · Columns: ${m.away_team}</p>
-              <div class="heatmap">
-                <div></div>
-                ${[0,1,2,3,4].map(a => `<div style="text-align:center;font-size:0.72rem;color:#6b7280;">${a}</div>`).join('')}
-                ${grid.map((row, h) => `
-                  <div style="display:flex;align-items:center;justify-content:center;font-size:0.72rem;color:#6b7280;">${h}</div>
-                  ${row.map((p, a) => {
-                    const pct = (p * 100).toFixed(1);
-                    const bg = h > a ? '#111827' : (h === a ? '#94a3b8' : '#fda4af');
-                    const color = (h > a || h === a) ? '#fff' : '#111827';
-                    return `<div class="hm-cell" style="background:${bg};color:${color};">${pct}%</div>`;
-                  }).join('')}
-                `).join('')}
-              </div>
-            </div>
-            <div class="card">
-              <h2>Over / Under Goals</h2>
-              <table><thead><tr><th>Selection</th><th>Model %</th></tr></thead><tbody>
-                <tr><td>Over 2.5 goals</td><td><strong>${(over25*100).toFixed(0)}%</strong></td></tr>
-                <tr><td>Under 2.5 goals</td><td><strong>${(under25*100).toFixed(0)}%</strong></td></tr>
-              </tbody></table>
-            </div>
-            <div class="card">
-              <h2>Both Teams To Score</h2>
-              <table><thead><tr><th>Selection</th><th>Model %</th></tr></thead><tbody>
-                <tr><td>BTTS Yes</td><td><strong>${(bttsYes*100).toFixed(0)}%</strong></td></tr>
-                <tr><td>BTTS No</td><td><strong>${(bttsNo*100).toFixed(0)}%</strong></td></tr>
-              </tbody></table>
-            </div>
+            ${footballCards}
           </div>
           <div class="disclaimer">Data analysis only. No betting links or instructions. 18+.</div>
         `;
